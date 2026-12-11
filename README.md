@@ -9,7 +9,7 @@ O módulo `android/` contém o aplicativo nativo:
 - Cria um PIN de seis dígitos e protege o verificador com Android Keystore.
 - Aplica bloqueio temporário após tentativas incorretas.
 - Permite habilitar biometria do Android como alternativa ao PIN.
-- Mostra os aplicativos em uma grade de ícones no launcher e permite abrir os originais.
+- Mostra os aplicativos em uma grade de ícones no launcher, com atalhos visuais para início, área privada, gerenciamento e segurança, além de um botão para voltar ao app anterior.
 - Permite ocultar individualmente ou selecionar de uma vez todos os aplicativos pessoais compatíveis.
 - Não solicita internet, acessibilidade, contatos, mensagens ou acesso a arquivos.
 

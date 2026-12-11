@@ -5,7 +5,10 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.biometrics.BiometricPrompt;
@@ -63,6 +66,14 @@ public final class MainActivity extends ComponentActivity {
         VAULT,
         APP_PICKER,
         SECURITY
+    }
+
+    private enum HomeActionIcon {
+        HOME,
+        STAR,
+        APPS,
+        LOCKED_BEAR,
+        BACK
     }
 
     private static final class AppEntry {
@@ -188,19 +199,26 @@ public final class MainActivity extends ComponentActivity {
                 "Seu espaço pessoal",
                 "Aplicativos ocultos nesta tela só aparecem dentro da área privada, após o PIN.");
 
+        addHomeActionButton(content, HomeActionIcon.BACK,
+                "Voltar à tela anterior", false, () -> moveTaskToBack(true));
+
         if (!isDefaultLauncher()) {
             addNotice(content,
                     "Para remover os ícones selecionados da gaveta usada no dia a dia, defina o Hazuni Secret como tela inicial padrão. Os ícones ainda podem reaparecer se você trocar de launcher.");
-            addButton(content, "Definir como tela inicial", true, this::openHomeSettings);
+            addHomeActionButton(content, HomeActionIcon.HOME,
+                    "Definir como tela inicial", true, this::openHomeSettings);
         } else {
             addNotice(content, "Hazuni Secret está definido como tela inicial. Os apps marcados ficam fora desta lista.");
         }
 
-        addButton(content, "Área privada · exigir PIN", true,
+        addHomeActionButton(content, HomeActionIcon.STAR,
+                "Área privada · exigir PIN", true,
                 () -> requestPin(Destination.VAULT));
-        addButton(content, "Gerenciar aplicativos ocultos · PIN", false,
+        addHomeActionButton(content, HomeActionIcon.APPS,
+                "Gerenciar aplicativos ocultos · PIN", false,
                 () -> requestPin(Destination.APP_PICKER));
-        addButton(content, "Segurança · PIN", false,
+        addHomeActionButton(content, HomeActionIcon.LOCKED_BEAR,
+                "Segurança · PIN", false,
                 () -> requestPin(Destination.SECURITY));
 
         addSectionTitle(content, "APLICATIVOS DISPONÍVEIS");
@@ -604,6 +622,182 @@ public final class MainActivity extends ComponentActivity {
         button.setPadding(dp(14), dp(8), dp(14), dp(8));
         button.setOnClickListener(view -> action.run());
         parent.addView(button, marginParams(-1, -2, 0, 0, 0, 10));
+    }
+
+    private void addHomeActionButton(
+            LinearLayout parent,
+            HomeActionIcon icon,
+            String label,
+            boolean primary,
+            Runnable action) {
+        LinearLayout button = new LinearLayout(this);
+        button.setOrientation(LinearLayout.HORIZONTAL);
+        button.setGravity(Gravity.CENTER_VERTICAL);
+        button.setPadding(dp(16), dp(10), dp(16), dp(10));
+        button.setMinimumHeight(dp(54));
+        button.setBackground(roundRect(primary ? PURPLE : WHITE, dp(14),
+                primary ? PURPLE : Color.rgb(227, 220, 239)));
+        button.setContentDescription(label);
+        button.setFocusable(true);
+        button.setClickable(true);
+        button.setOnClickListener(view -> action.run());
+
+        int iconColor = primary ? WHITE : PURPLE_DARK;
+        int surfaceColor = primary ? PURPLE : WHITE;
+        ActionIconView iconView = new ActionIconView(icon, iconColor, surfaceColor);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(30), dp(30));
+        iconParams.setMargins(0, 0, dp(14), 0);
+        button.addView(iconView, iconParams);
+
+        TextView labelView = text(label, 14, primary ? WHITE : PURPLE_DARK, true);
+        button.addView(labelView, new LinearLayout.LayoutParams(0, -2, 1f));
+        parent.addView(button, marginParams(-1, -2, 0, 0, 0, 10));
+    }
+
+    private final class ActionIconView extends View {
+        private final HomeActionIcon icon;
+        private final int iconColor;
+        private final int surfaceColor;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        ActionIconView(HomeActionIcon icon, int iconColor, int surfaceColor) {
+            super(MainActivity.this);
+            this.icon = icon;
+            this.iconColor = iconColor;
+            this.surfaceColor = surfaceColor;
+            setContentDescription(iconDescription(icon));
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            canvas.save();
+            canvas.scale(getWidth() / 32f, getHeight() / 32f);
+            paint.setColor(iconColor);
+            paint.setStrokeWidth(2.2f);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+
+            switch (icon) {
+                case HOME:
+                    drawHome(canvas);
+                    break;
+                case STAR:
+                    drawStar(canvas);
+                    break;
+                case APPS:
+                    drawApps(canvas);
+                    break;
+                case LOCKED_BEAR:
+                    drawLockedBear(canvas);
+                    break;
+                case BACK:
+                    drawBack(canvas);
+                    break;
+                default:
+                    break;
+            }
+            canvas.restore();
+        }
+
+        private void drawHome(Canvas canvas) {
+            paint.setStyle(Paint.Style.STROKE);
+            Path roof = new Path();
+            roof.moveTo(4, 15);
+            roof.lineTo(16, 5);
+            roof.lineTo(28, 15);
+            canvas.drawPath(roof, paint);
+            canvas.drawLine(8, 13, 8, 27, paint);
+            canvas.drawLine(24, 13, 24, 27, paint);
+            canvas.drawLine(8, 27, 24, 27, paint);
+            canvas.drawRect(14, 19, 19, 27, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+
+        private void drawStar(Canvas canvas) {
+            Path star = new Path();
+            for (int point = 0; point < 10; point++) {
+                double angle = -Math.PI / 2 + point * Math.PI / 5;
+                float radius = point % 2 == 0 ? 12 : 5.3f;
+                float x = 16 + (float) Math.cos(angle) * radius;
+                float y = 16 + (float) Math.sin(angle) * radius;
+                if (point == 0) {
+                    star.moveTo(x, y);
+                } else {
+                    star.lineTo(x, y);
+                }
+            }
+            star.close();
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawPath(star, paint);
+        }
+
+        private void drawApps(Canvas canvas) {
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawRoundRect(4, 4, 14, 14, 2.5f, 2.5f, paint);
+            canvas.drawRoundRect(18, 4, 28, 14, 2.5f, 2.5f, paint);
+            canvas.drawRoundRect(4, 18, 14, 28, 2.5f, 2.5f, paint);
+            canvas.drawRoundRect(18, 18, 28, 28, 2.5f, 2.5f, paint);
+        }
+
+        private void drawLockedBear(Canvas canvas) {
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawCircle(8, 8, 4.5f, paint);
+            canvas.drawCircle(21, 8, 4.5f, paint);
+            canvas.drawCircle(14.5f, 15, 11, paint);
+
+            paint.setColor(surfaceColor);
+            canvas.drawCircle(8, 8, 2, paint);
+            canvas.drawCircle(21, 8, 2, paint);
+            canvas.drawCircle(14.5f, 18, 4.5f, paint);
+
+            paint.setColor(iconColor);
+            canvas.drawCircle(11, 13, 1, paint);
+            canvas.drawCircle(18, 13, 1, paint);
+            canvas.drawCircle(14.5f, 17, 1.2f, paint);
+
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2);
+            canvas.drawRoundRect(19, 19, 29, 28, 1.8f, 1.8f, paint);
+            Path shackle = new Path();
+            shackle.moveTo(21, 20);
+            shackle.lineTo(21, 17);
+            shackle.cubicTo(21, 13, 27, 13, 27, 17);
+            shackle.lineTo(27, 20);
+            canvas.drawPath(shackle, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(surfaceColor);
+            canvas.drawCircle(24, 23, 1, paint);
+            canvas.drawRect(23.5f, 23, 24.5f, 25.5f, paint);
+        }
+
+        private void drawBack(Canvas canvas) {
+            paint.setStyle(Paint.Style.STROKE);
+            Path arrow = new Path();
+            arrow.moveTo(14, 7);
+            arrow.lineTo(5, 16);
+            arrow.lineTo(14, 25);
+            canvas.drawPath(arrow, paint);
+            canvas.drawLine(6, 16, 27, 16, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+
+        private String iconDescription(HomeActionIcon icon) {
+            switch (icon) {
+                case HOME:
+                    return "Início";
+                case STAR:
+                    return "Estrela";
+                case APPS:
+                    return "Aplicativos";
+                case LOCKED_BEAR:
+                    return "Urso com cadeado";
+                case BACK:
+                    return "Voltar";
+                default:
+                    return "";
+            }
+        }
     }
 
     private void addNotice(LinearLayout parent, String message) {
