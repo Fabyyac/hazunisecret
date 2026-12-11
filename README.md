@@ -9,12 +9,13 @@ O módulo `android/` contém o aplicativo nativo:
 - Cria um PIN de seis dígitos e protege o verificador com Android Keystore.
 - Aplica bloqueio temporário após tentativas incorretas.
 - Permite habilitar biometria do Android como alternativa ao PIN.
-- Lista aplicativos instalados, permite selecionar os que ficam ocultos no launcher Hazuni e abre os aplicativos originais.
+- Mostra os aplicativos em uma grade de ícones no launcher e permite abrir os originais.
+- Permite ocultar individualmente ou selecionar de uma vez todos os aplicativos pessoais compatíveis.
 - Não solicita internet, acessibilidade, contatos, mensagens ou acesso a arquivos.
 
 ### Limite importante sobre ocultação
 
-Para retirar os ícones selecionados da gaveta usada no dia a dia, é necessário escolher **Hazuni Secret como app de início (launcher) padrão**. Os ícones ficam ocultos apenas enquanto o Hazuni for o launcher utilizado. Se voltar ao launcher Samsung ou abrir os apps por outras áreas do Android, eles poderão aparecer. O Hazuni não desinstala nem bloqueia os apps bancários; cada banco continua responsável pela própria senha.
+Para retirar os ícones selecionados da tela inicial do dia a dia, é necessário escolher **Hazuni Secret como app de início (launcher) padrão**. Na seleção, você pode marcar apps individualmente ou selecionar de uma vez todos os aplicativos pessoais compatíveis. Apps essenciais do sistema permanecem visíveis. A ocultação vale apenas dentro do Hazuni: os ícones podem aparecer nas Configurações do Android, em outro launcher ou em outras áreas do aparelho. O Hazuni não desinstala nem bloqueia os apps bancários; cada banco continua responsável pela própria senha.
 
 ### Gerar APK de teste no Windows
 
@@ -35,7 +36,7 @@ android/app/build/outputs/apk/debug/app-debug.apk
 ### Primeiro uso no Galaxy A15
 
 1. Transfira `app-debug.apk` para o telefone e instale-o. O Android pode pedir que você permita a instalação para o aplicativo usado para abrir o arquivo.
-2. Abra Hazuni Secret, crie e confirme seu PIN de seis dígitos e marque os aplicativos bancários que deseja ocultar.
+2. Abra Hazuni Secret, crie e confirme seu PIN de seis dígitos e escolha quais aplicativos pessoais deseja ocultar. Use **Selecionar todos os apps pessoais** para marcar todos os compatíveis de uma vez.
 3. Na tela inicial do Hazuni, toque em **Definir como tela inicial**. Nas configurações Samsung, selecione **Hazuni Secret** como app de início padrão e confirme.
 4. Toque em **Área privada · exigir PIN**, informe o PIN e abra o aplicativo bancário desejado. O banco continuará pedindo a senha que você já usa.
 

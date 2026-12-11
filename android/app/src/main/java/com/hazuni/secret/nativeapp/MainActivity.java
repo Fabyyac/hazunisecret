@@ -213,7 +213,7 @@ public final class MainActivity extends ComponentActivity {
         if (visibleApps.isEmpty()) {
             addBodyText(content, "Nenhum aplicativo disponível nesta tela.");
         } else {
-            addAppRows(content, visibleApps, false, null);
+            addAppGrid(content, visibleApps);
         }
     }
 
@@ -288,25 +288,47 @@ public final class MainActivity extends ComponentActivity {
             addNotice(content,
                     "Nenhum aplicativo foi selecionado ainda. Use o botão acima para escolher os aplicativos instalados que deseja ocultar nesta tela inicial.");
         } else {
-            addAppRows(content, privateApps, false, null);
+            addAppGrid(content, privateApps);
         }
         addButton(content, "Voltar à tela inicial", false, this::showHome);
     }
 
     private void showAppPicker() {
+        showAppPicker(getHiddenPackages());
+    }
+
+    private void showAppPicker(Set<String> selected) {
         screen = Screen.APP_PICKER;
         LinearLayout content = createPage(
                 "GERENCIAR ÁREA PRIVADA",
                 "Escolha os aplicativos",
-                "Marque os aplicativos que deseja retirar da lista do Hazuni. Eles continuam instalados e não são modificados.");
+                "Escolha um por um ou selecione todos os apps pessoais de uma vez. Eles continuam instalados e não são modificados.");
         addNotice(content,
-                "Para ocultar os ícones da gaveta principal do celular, mantenha Hazuni Secret como tela inicial padrão. Aplicativos do sistema não são oferecidos para ocultação.");
+                "A ocultação vale somente dentro do Hazuni e exige que ele seja a tela inicial padrão. Apps essenciais do sistema permanecem visíveis; Configurações do Android e outros launchers não são afetados.");
 
-        Set<String> selected = getHiddenPackages();
         List<AppEntry> apps = getLaunchableApps(true);
         if (apps.isEmpty()) {
             addBodyText(content, "Nenhum aplicativo instalado disponível para seleção.");
         } else {
+            addButton(content, "Selecionar todos os apps pessoais", false, () -> {
+                boolean allSelected = true;
+                for (AppEntry app : apps) {
+                    if (!selected.contains(app.packageName)) {
+                        allSelected = false;
+                        break;
+                    }
+                }
+                if (allSelected) {
+                    for (AppEntry app : apps) {
+                        selected.remove(app.packageName);
+                    }
+                } else {
+                    for (AppEntry app : apps) {
+                        selected.add(app.packageName);
+                    }
+                }
+                showAppPicker(selected);
+            });
             addAppRows(content, apps, true, selected);
         }
 
@@ -645,6 +667,50 @@ public final class MainActivity extends ComponentActivity {
                 row.setOnClickListener(view -> launchApp(app));
             }
             parent.addView(row, rowParams);
+        }
+    }
+
+    private void addAppGrid(LinearLayout parent, List<AppEntry> apps) {
+        final int columns = 4;
+        LinearLayout row = null;
+        for (int index = 0; index < apps.size(); index++) {
+            if (index % columns == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.TOP);
+                parent.addView(row, marginParams(-1, -2, 0, 0, 0, 8));
+            }
+
+            AppEntry app = apps.get(index);
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER_HORIZONTAL);
+            tile.setPadding(dp(4), dp(8), dp(4), dp(8));
+            tile.setMinimumHeight(dp(88));
+            tile.setContentDescription("Abrir " + app.label);
+            tile.setFocusable(true);
+            tile.setClickable(true);
+            tile.setOnClickListener(view -> launchApp(app));
+
+            ImageView icon = new ImageView(this);
+            icon.setImageDrawable(app.icon);
+            tile.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+            TextView label = text(app.label, 11, INK, false);
+            label.setGravity(Gravity.CENTER);
+            label.setMaxLines(2);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams labelParams = marginParams(-1, -2, 0, 5, 0, 0);
+            tile.addView(label, labelParams);
+
+            LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(0, -2, 1f);
+            row.addView(tile, tileParams);
+        }
+        int remainder = apps.size() % columns;
+        if (remainder != 0 && row != null) {
+            for (int index = remainder; index < columns; index++) {
+                row.addView(new View(this), new LinearLayout.LayoutParams(0, dp(88), 1f));
+            }
         }
     }
 
