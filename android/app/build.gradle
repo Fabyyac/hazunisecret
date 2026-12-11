@@ -1,0 +1,20 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.hazuni.secret.nativeapp"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.hazuni.secret.nativeapp"
+        minSdk 28
+        targetSdk 36
+        versionCode 1
+        versionName "1.0"
+    }
+}
+
+dependencies {
+    implementation "androidx.activity:activity:1.13.0"
+}

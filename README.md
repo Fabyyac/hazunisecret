@@ -1,69 +1,60 @@
 # HAZUNI SECRET
 
-Interface web responsiva para o projeto pessoal HAZUNI SECRET. Esta primeira versão apresenta a identidade visual, navegação inicial e suporte PWA básico.
+Projeto pessoal com uma prévia web e um launcher Android nativo para organizar aplicativos instalados. O launcher não clona nem altera os aplicativos escolhidos e não acessa credenciais bancárias.
 
-> **Importante:** esta versão é apenas a interface. PIN, biometria, Android Keystore, launcher e gerenciamento de aplicativos ainda não estão implementados. Não use esta prévia para proteger aplicativos ou dados reais.
+## Android nativo
 
-## Requisitos
+O módulo `android/` contém o aplicativo nativo:
 
-- Node.js 20 ou superior
-- npm
+- Cria um PIN de seis dígitos e protege o verificador com Android Keystore.
+- Aplica bloqueio temporário após tentativas incorretas.
+- Permite habilitar biometria do Android como alternativa ao PIN.
+- Lista aplicativos instalados, permite selecionar os que ficam ocultos no launcher Hazuni e abre os aplicativos originais.
+- Não solicita internet, acessibilidade, contatos, mensagens ou acesso a arquivos.
 
-## Executar localmente
+### Limite importante sobre ocultação
 
-```bash
-git clone https://github.com/Fabyyac/hazunisecret.git
-cd hazunisecret
-npm ci
-npm run dev
+Para retirar os ícones selecionados da gaveta usada no dia a dia, é necessário escolher **Hazuni Secret como app de início (launcher) padrão**. Os ícones ficam ocultos apenas enquanto o Hazuni for o launcher utilizado. Se voltar ao launcher Samsung ou abrir os apps por outras áreas do Android, eles poderão aparecer. O Hazuni não desinstala nem bloqueia os apps bancários; cada banco continua responsável pela própria senha.
+
+### Gerar APK de teste no Windows
+
+Requisitos: JDK 17 e Android SDK com a plataforma 36.
+
+```powershell
+cd android
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+.\gradlew.bat assembleDebug
 ```
 
-Abra no navegador o endereço local mostrado pelo Vite (normalmente `http://localhost:5173`).
-
-## Verificar a versão de produção
-
-```bash
-npm run build
-npm run preview
-```
-
-O build de produção é gerado em `dist/`. O comando `preview` disponibiliza essa versão localmente para teste.
-
-## Publicar na Vercel
-
-1. Importe `Fabyyac/hazunisecret` na Vercel.
-2. Selecione **Vite** como framework (ou mantenha a detecção automática).
-3. Configure o comando de build como `npm run build` e a pasta de saída como `dist`.
-4. Publique. Não são necessárias variáveis de ambiente para esta interface.
-
-## O que está disponível
-
-- Tela inicial com a identidade visual e a logo do projeto.
-- Navegação entre Início, Área privada e Segurança.
-- Layout responsivo com áreas seguras para as barras do celular.
-- Manifest e service worker para suporte PWA básico.
-- Avisos explícitos para funcionalidades que dependem do aplicativo Android nativo.
-
-## O que ainda não está disponível
-
-- Cadastro ou validação de PIN.
-- Autenticação biométrica.
-- Integração com Android Keystore.
-- Seleção, ocultação ou abertura de aplicativos instalados.
-- Launcher Android e geração de APK.
-
-Um aplicativo Android comum não pode ocultar outros aplicativos. As funcionalidades de segurança e gerenciamento descritas no projeto exigem desenvolvimento e testes do componente Android nativo em um aparelho real. A interface atual não clona, modifica nem acessa aplicativos bancários.
-
-## Estrutura
+O APK de depuração será gerado em:
 
 ```text
-public/    Logo, manifest e service worker
-src/       Interface React, estilos e ponto de entrada
+android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Tecnologias
+### Primeiro uso no Galaxy A15
 
-- React e TypeScript
-- Vite
-- CSS responsivo
-- PWA (manifest e service worker)
+1. Transfira `app-debug.apk` para o telefone e instale-o. O Android pode pedir que você permita a instalação para o aplicativo usado para abrir o arquivo.
+2. Abra Hazuni Secret, crie e confirme seu PIN de seis dígitos e marque os aplicativos bancários que deseja ocultar.
+3. Na tela inicial do Hazuni, toque em **Definir como tela inicial**. Nas configurações Samsung, selecione **Hazuni Secret** como app de início padrão e confirme.
+4. Toque em **Área privada · exigir PIN**, informe o PIN e abra o aplicativo bancário desejado. O banco continuará pedindo a senha que você já usa.
+
+Para voltar ao launcher Samsung, abra **Configurações > Aplicativos > Escolher aplicativos padrão > App de início** e selecione **One UI Home**. Os ícones selecionados poderão voltar a aparecer.
+
+### Testes necessários
+
+O build não substitui testes no aparelho real. Confirme no Galaxy que a tela inicial padrão foi alterada, que os aplicativos selecionados sumiram da gaveta do Hazuni, que aparecem após informar o PIN e que continuam pedindo a senha normal do banco.
+
+## Prévia web
+
+A interface React/Vite continua disponível para visualizar o design, mas não conecta ao PIN ou à lista de apps nativa.
+
+```bash
+npm ci
+npm run dev
+npm run build
+```
+
+## Publicar a prévia web na Vercel
+
+Importe `Fabyyac/hazunisecret`, selecione Vite, use `npm run build` como comando de build e `dist` como diretório de saída. A publicação web não gera nem atualiza o APK Android.
