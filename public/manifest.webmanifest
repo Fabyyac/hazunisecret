@@ -1,0 +1,16 @@
+{
+  "name": "Hazuni Secret",
+  "short_name": "Hazuni",
+  "description": "Seu espaço pessoal de privacidade.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f5fc",
+  "theme_color": "#171322",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "any",
+      "type": "image/png"
+    }
+  ]
+}
