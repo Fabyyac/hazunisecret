@@ -20,6 +20,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
+import android.widget.FrameLayout;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -69,11 +70,25 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private enum HomeActionIcon {
+        PHONE_HOME,
         HOME,
         STAR,
         APPS,
-        LOCKED_BEAR,
-        BACK
+        LOCKED_BEAR
+    }
+
+    private static final class HomeAction {
+        final HomeActionIcon icon;
+        final String description;
+        final boolean primary;
+        final Runnable action;
+
+        HomeAction(HomeActionIcon icon, String description, boolean primary, Runnable action) {
+            this.icon = icon;
+            this.description = description;
+            this.primary = primary;
+            this.action = action;
+        }
     }
 
     private static final class AppEntry {
@@ -199,27 +214,30 @@ public final class MainActivity extends ComponentActivity {
                 "Seu espaço pessoal",
                 "Aplicativos ocultos nesta tela só aparecem dentro da área privada, após o PIN.");
 
-        addHomeActionButton(content, HomeActionIcon.BACK,
-                "Voltar à tela anterior", false, () -> moveTaskToBack(true));
+        boolean defaultLauncher = isDefaultLauncher();
+        List<HomeAction> actions = new ArrayList<>();
+        actions.add(new HomeAction(HomeActionIcon.PHONE_HOME,
+                "Ir para a tela inicial do celular", false, this::openPhoneHome));
 
-        if (!isDefaultLauncher()) {
+        if (!defaultLauncher) {
             addNotice(content,
                     "Para remover os ícones selecionados da gaveta usada no dia a dia, defina o Hazuni Secret como tela inicial padrão. Os ícones ainda podem reaparecer se você trocar de launcher.");
-            addHomeActionButton(content, HomeActionIcon.HOME,
-                    "Definir como tela inicial", true, this::openHomeSettings);
+            actions.add(new HomeAction(HomeActionIcon.HOME,
+                    "Definir Hazuni Secret como tela inicial", true, this::openHomeSettings));
         } else {
             addNotice(content, "Hazuni Secret está definido como tela inicial. Os apps marcados ficam fora desta lista.");
         }
 
-        addHomeActionButton(content, HomeActionIcon.STAR,
+        actions.add(new HomeAction(HomeActionIcon.STAR,
                 "Área privada · exigir PIN", true,
-                () -> requestPin(Destination.VAULT));
-        addHomeActionButton(content, HomeActionIcon.APPS,
+                () -> requestPin(Destination.VAULT)));
+        actions.add(new HomeAction(HomeActionIcon.APPS,
                 "Gerenciar aplicativos ocultos · PIN", false,
-                () -> requestPin(Destination.APP_PICKER));
-        addHomeActionButton(content, HomeActionIcon.LOCKED_BEAR,
+                () -> requestPin(Destination.APP_PICKER)));
+        actions.add(new HomeAction(HomeActionIcon.LOCKED_BEAR,
                 "Segurança · PIN", false,
-                () -> requestPin(Destination.SECURITY));
+                () -> requestPin(Destination.SECURITY)));
+        addHomeActionGrid(content, actions);
 
         addSectionTitle(content, "APLICATIVOS DISPONÍVEIS");
         List<AppEntry> visibleApps = new ArrayList<>();
@@ -491,6 +509,60 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private void openPhoneHome() {
+        Intent homeIntent = new Intent(Intent.ACTION_MAIN);
+        homeIntent.addCategory(Intent.CATEGORY_HOME);
+
+        List<ResolveInfo> homeActivities;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            homeActivities = getPackageManager().queryIntentActivities(
+                    homeIntent, PackageManager.ResolveInfoFlags.of(0L));
+        } else {
+            homeActivities = getPackageManager().queryIntentActivities(homeIntent, 0);
+        }
+
+        ResolveInfo selectedHome = null;
+        ResolveInfo systemHome = null;
+        for (ResolveInfo candidate : homeActivities) {
+            if (candidate.activityInfo == null
+                    || getPackageName().equals(candidate.activityInfo.packageName)) {
+                continue;
+            }
+            if ("com.sec.android.app.launcher".equals(candidate.activityInfo.packageName)) {
+                selectedHome = candidate;
+                break;
+            }
+            if (systemHome == null
+                    && candidate.activityInfo.applicationInfo != null
+                    && (candidate.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0) {
+                systemHome = candidate;
+            }
+            if (selectedHome == null) {
+                selectedHome = candidate;
+            }
+        }
+        if (systemHome != null && !"com.sec.android.app.launcher".equals(
+                selectedHome == null || selectedHome.activityInfo == null
+                        ? null : selectedHome.activityInfo.packageName)) {
+            selectedHome = systemHome;
+        }
+
+        if (selectedHome == null && isDefaultLauncher()) {
+            showMessage("Hazuni Secret está definido como tela inicial e não há outro launcher disponível.");
+            return;
+        }
+        if (selectedHome != null && selectedHome.activityInfo != null) {
+            homeIntent.setClassName(
+                    selectedHome.activityInfo.packageName, selectedHome.activityInfo.name);
+        }
+        homeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        try {
+            startActivity(homeIntent);
+        } catch (RuntimeException e) {
+            showMessage("Não foi possível abrir a tela inicial do celular.");
+        }
+    }
+
     private boolean isDefaultLauncher() {
         Intent homeIntent = new Intent(Intent.ACTION_MAIN);
         homeIntent.addCategory(Intent.CATEGORY_HOME);
@@ -624,34 +696,53 @@ public final class MainActivity extends ComponentActivity {
         parent.addView(button, marginParams(-1, -2, 0, 0, 0, 10));
     }
 
-    private void addHomeActionButton(
-            LinearLayout parent,
-            HomeActionIcon icon,
-            String label,
-            boolean primary,
-            Runnable action) {
-        LinearLayout button = new LinearLayout(this);
-        button.setOrientation(LinearLayout.HORIZONTAL);
-        button.setGravity(Gravity.CENTER_VERTICAL);
-        button.setPadding(dp(16), dp(10), dp(16), dp(10));
-        button.setMinimumHeight(dp(54));
-        button.setBackground(roundRect(primary ? PURPLE : WHITE, dp(14),
-                primary ? PURPLE : Color.rgb(227, 220, 239)));
-        button.setContentDescription(label);
-        button.setFocusable(true);
-        button.setClickable(true);
-        button.setOnClickListener(view -> action.run());
+    private void addHomeActionGrid(LinearLayout parent, List<HomeAction> actions) {
+        final int columns = 3;
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
 
-        int iconColor = primary ? WHITE : PURPLE_DARK;
-        int surfaceColor = primary ? PURPLE : WHITE;
-        ActionIconView iconView = new ActionIconView(icon, iconColor, surfaceColor);
-        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(30), dp(30));
-        iconParams.setMargins(0, 0, dp(14), 0);
-        button.addView(iconView, iconParams);
+        for (int index = 0; index < actions.size(); index++) {
+            if (index % columns == 0) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                grid.addView(row, marginParams(-1, -2, 0, 0, 0, 8));
 
-        TextView labelView = text(label, 14, primary ? WHITE : PURPLE_DARK, true);
-        button.addView(labelView, new LinearLayout.LayoutParams(0, -2, 1f));
-        parent.addView(button, marginParams(-1, -2, 0, 0, 0, 10));
+                int rowEnd = Math.min(index + columns, actions.size());
+                for (int actionIndex = index; actionIndex < rowEnd; actionIndex++) {
+                    HomeAction action = actions.get(actionIndex);
+                    FrameLayout button = new FrameLayout(this);
+                    button.setBackground(roundRect(
+                            action.primary ? PURPLE : WHITE,
+                            dp(18),
+                            action.primary ? PURPLE : Color.rgb(227, 220, 239)));
+                    button.setContentDescription(action.description);
+                    button.setTooltipText(action.description);
+                    button.setFocusable(true);
+                    button.setClickable(true);
+                    button.setOnClickListener(view -> action.action.run());
+
+                    ActionIconView iconView = new ActionIconView(
+                            action.icon,
+                            action.primary ? WHITE : PURPLE_DARK,
+                            action.primary ? PURPLE : WHITE);
+                    FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(
+                            dp(32), dp(32), Gravity.CENTER);
+                    button.addView(iconView, iconParams);
+
+                    LinearLayout.LayoutParams buttonParams =
+                            new LinearLayout.LayoutParams(0, dp(64), 1f);
+                    buttonParams.setMargins(dp(5), 0, dp(5), 0);
+                    row.addView(button, buttonParams);
+                }
+                for (int empty = rowEnd - index; empty < columns; empty++) {
+                    View spacer = new View(this);
+                    row.addView(spacer, new LinearLayout.LayoutParams(0, dp(64), 1f));
+                }
+                index = rowEnd - 1;
+            }
+        }
+        parent.addView(grid, marginParams(-1, -2, 0, 0, 0, 12));
     }
 
     private final class ActionIconView extends View {
@@ -665,7 +756,6 @@ public final class MainActivity extends ComponentActivity {
             this.icon = icon;
             this.iconColor = iconColor;
             this.surfaceColor = surfaceColor;
-            setContentDescription(iconDescription(icon));
         }
 
         @Override
@@ -679,6 +769,9 @@ public final class MainActivity extends ComponentActivity {
             paint.setStrokeJoin(Paint.Join.ROUND);
 
             switch (icon) {
+                case PHONE_HOME:
+                    drawPhoneHome(canvas);
+                    break;
                 case HOME:
                     drawHome(canvas);
                     break;
@@ -690,9 +783,6 @@ public final class MainActivity extends ComponentActivity {
                     break;
                 case LOCKED_BEAR:
                     drawLockedBear(canvas);
-                    break;
-                case BACK:
-                    drawBack(canvas);
                     break;
                 default:
                     break;
@@ -712,6 +802,16 @@ public final class MainActivity extends ComponentActivity {
             canvas.drawLine(8, 27, 24, 27, paint);
             canvas.drawRect(14, 19, 19, 27, paint);
             paint.setStyle(Paint.Style.FILL);
+        }
+
+        private void drawPhoneHome(Canvas canvas) {
+            paint.setStyle(Paint.Style.STROKE);
+            Path phone = new Path();
+            phone.addRoundRect(7, 2, 25, 30, 3.5f, 3.5f, Path.Direction.CW);
+            canvas.drawPath(phone, paint);
+            canvas.drawLine(13, 5, 19, 5, paint);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawCircle(16, 26, 1.2f, paint);
         }
 
         private void drawStar(Canvas canvas) {
@@ -771,33 +871,6 @@ public final class MainActivity extends ComponentActivity {
             canvas.drawRect(23.5f, 23, 24.5f, 25.5f, paint);
         }
 
-        private void drawBack(Canvas canvas) {
-            paint.setStyle(Paint.Style.STROKE);
-            Path arrow = new Path();
-            arrow.moveTo(14, 7);
-            arrow.lineTo(5, 16);
-            arrow.lineTo(14, 25);
-            canvas.drawPath(arrow, paint);
-            canvas.drawLine(6, 16, 27, 16, paint);
-            paint.setStyle(Paint.Style.FILL);
-        }
-
-        private String iconDescription(HomeActionIcon icon) {
-            switch (icon) {
-                case HOME:
-                    return "Início";
-                case STAR:
-                    return "Estrela";
-                case APPS:
-                    return "Aplicativos";
-                case LOCKED_BEAR:
-                    return "Urso com cadeado";
-                case BACK:
-                    return "Voltar";
-                default:
-                    return "";
-            }
-        }
     }
 
     private void addNotice(LinearLayout parent, String message) {
